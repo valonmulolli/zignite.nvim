@@ -196,6 +196,28 @@ fn cmake_bracket_comments_do_not_create_targets() {
 }
 
 #[test]
+fn cmake_bracket_arguments_preserve_hashes_in_source_paths() {
+    let root = TempProject::new("cmake-bracket-hash-path");
+    root.write(
+        "CMakeLists.txt",
+        "project(demo)\nadd_executable(generated [[src/name#generated.cpp]])\n",
+    );
+    let source = root.write("src/name#generated.cpp", "int main() { return 0; }\n");
+
+    let project = parse_project(ProjectKind::CMake, root.path(), Some(&source))
+        .expect("CMake project with a bracket-quoted hash path parses");
+
+    assert_eq!(
+        command(&project, "build"),
+        "cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=1 && cmake --build build --target generated"
+    );
+    assert_eq!(
+        command(&project, "run"),
+        "cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=1 && cmake --build build --target generated && ./build/generated"
+    );
+}
+
+#[test]
 fn parses_bazel_nested_build_targets_without_comment_injection() {
     let root = TempProject::new("bazel");
     root.write(

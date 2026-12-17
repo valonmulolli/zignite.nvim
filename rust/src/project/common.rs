@@ -117,25 +117,40 @@ pub fn strip_cmake_comments(value: &str) -> String {
             continue;
         }
         if character == '#' {
-            if let Some((open_len, close)) = bracket_comment_delimiters(value, index + 1) {
-                let body_start = index + 1 + open_len;
-                let comment_end = value[body_start..]
-                    .find(&close)
-                    .map_or(value.len(), |relative| body_start + relative + close.len());
-                for comment_char in value[index..comment_end].chars() {
-                    output.push(if comment_char == '\n' { '\n' } else { ' ' });
+            let comment_end = bracket_delimiters(value, index + 1)
+                .map(|(body_start, close)| {
+                    find_bracket_end(value, body_start, &close).unwrap_or(value.len())
+                })
+                .unwrap_or_else(|| {
+                    value[index..]
+                        .find('\n')
+                        .map_or(value.len(), |relative| index + relative)
+                });
+            for comment_char in value[index..comment_end].chars() {
+                output.push(if comment_char == '\n' { '\n' } else { ' ' });
+            }
+            index = comment_end;
+            continue;
+        }
+        if character == '[' {
+            if let Some((body_start, close)) = bracket_delimiters(value, index) {
+                if let Some(bracket_end) = find_bracket_end(value, body_start, &close) {
+                    output.push_str(&value[index..bracket_end]);
+                    index = bracket_end;
+                } else {
+                    output.push_str(&value[index..]);
+                    break;
                 }
-                index = comment_end;
                 continue;
             }
         }
         output.push(character);
         index += character.len_utf8();
     }
-    strip_hash_comments(&output)
+    output
 }
 
-fn bracket_comment_delimiters(value: &str, start: usize) -> Option<(usize, String)> {
+fn bracket_delimiters(value: &str, start: usize) -> Option<(usize, String)> {
     let bytes = value.as_bytes();
     if bytes.get(start) != Some(&b'[') {
         return None;
@@ -148,7 +163,74 @@ fn bracket_comment_delimiters(value: &str, start: usize) -> Option<(usize, Strin
         return None;
     }
     let equals = cursor - start - 1;
-    Some((cursor - start + 1, format!("]{}]", "=".repeat(equals))))
+    Some((cursor + 1, format!("]{}]", "=".repeat(equals))))
+}
+
+fn find_bracket_end(value: &str, body_start: usize, close: &str) -> Option<usize> {
+    value[body_start..]
+        .find(close)
+        .map(|relative| body_start + relative + close.len())
+}
+
+pub fn tokenize_cmake(value: &str) -> Vec<String> {
+    let mut result = Vec::new();
+    let mut current = String::new();
+    let mut quote = None;
+    let mut escaped = false;
+    let mut index = 0;
+    while index < value.len() {
+        let character = value[index..]
+            .chars()
+            .next()
+            .expect("index is within the source");
+        if let Some(active) = quote {
+            if active == '"' && escaped {
+                current.push(character);
+                escaped = false;
+            } else if active == '"' && character == '\\' {
+                escaped = true;
+            } else if character == active {
+                quote = None;
+            } else {
+                current.push(character);
+            }
+            index += character.len_utf8();
+            continue;
+        }
+        if character == '"' || character == '\'' {
+            quote = Some(character);
+            index += character.len_utf8();
+            continue;
+        }
+        if character == '[' {
+            if let Some((body_start, close)) = bracket_delimiters(value, index) {
+                if !current.is_empty() {
+                    result.push(std::mem::take(&mut current));
+                }
+                if let Some(end) = find_bracket_end(value, body_start, &close) {
+                    let content_end = end - close.len();
+                    result.push(value[body_start..content_end].to_owned());
+                    index = end;
+                } else {
+                    result.push(value[body_start..].to_owned());
+                    return result;
+                }
+                continue;
+            }
+        }
+        if character.is_ascii_whitespace() || character == ',' {
+            if !current.is_empty() {
+                result.push(std::mem::take(&mut current));
+            }
+        } else {
+            current.push(character);
+        }
+        index += character.len_utf8();
+    }
+    if !current.is_empty() {
+        result.push(current);
+    }
+    result
 }
 
 pub fn call_bodies(source: &str, name: &str) -> Vec<String> {

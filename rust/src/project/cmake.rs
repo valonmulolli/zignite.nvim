@@ -2,7 +2,7 @@ use std::path::Path;
 
 use super::common::{
     call_bodies_ascii_case_insensitive, discovered_build_dir, push_command, shell_token,
-    shell_word, strip_cmake_comments, tokenize,
+    shell_word, strip_cmake_comments, tokenize_cmake,
 };
 use super::core::{read_marker, Project, ProjectError, ProjectKind, ProjectRoot};
 
@@ -22,7 +22,7 @@ pub(super) fn parse(
         .and_then(|name| name.to_str());
     let project_name = call_bodies_ascii_case_insensitive(&source, "project")
         .first()
-        .and_then(|body| tokenize(body).first().cloned());
+        .and_then(|body| tokenize_cmake(body).first().cloned());
 
     let executables = call_bodies_ascii_case_insensitive(&source, "add_executable")
         .into_iter()
@@ -33,7 +33,7 @@ pub(super) fn parse(
     let mut first_target = None;
     let mut matched_target = None;
     for (body, is_executable) in executables.chain(libraries) {
-        let tokens = tokenize(&body);
+        let tokens = tokenize_cmake(&body);
         let Some(raw_name) = tokens.first() else {
             continue;
         };
