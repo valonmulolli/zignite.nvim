@@ -122,6 +122,16 @@ end
 local function normalized_job_cwd(job_opts)
 	local cwd = type(job_opts) == "table" and job_opts.cwd or nil
 	if type(cwd) == "string" and cwd ~= "" then
+		-- Rust's canonicalize() can return Windows verbatim paths such as
+		-- \\?\C:\project. cmd.exe treats that prefix like a UNC path and
+		-- falls back to C:\Windows, so remove it for drive-letter paths.
+		local verbatim_prefix = "\\\\?\\"
+		if cwd:sub(1, #verbatim_prefix) == verbatim_prefix then
+			local path = cwd:sub(#verbatim_prefix + 1)
+			if path:sub(1, 1):match("%a") and path:sub(2, 3) == ":\\" then
+				cwd = path
+			end
+		end
 		return cwd
 	end
 	return nil

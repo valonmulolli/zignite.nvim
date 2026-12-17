@@ -91,13 +91,27 @@ fn append_command_args(command: &mut Command, spec: &CommandSpec) {
     {
         use std::os::windows::process::CommandExt;
 
-        let is_cmd_command = spec.argv.len() == 3
-            && spec.argv[0]
-                .to_string_lossy()
-                .eq_ignore_ascii_case("cmd.exe")
-            && spec.argv[1].to_string_lossy().eq_ignore_ascii_case("/C");
-        if is_cmd_command {
-            command.arg(&spec.argv[1]).raw_arg(&spec.argv[2]);
+        let is_cmd = spec.argv[0]
+            .to_string_lossy()
+            .eq_ignore_ascii_case("cmd.exe");
+        let command_index = if is_cmd
+            && spec.argv.len() == 3
+            && spec.argv[1].to_string_lossy().eq_ignore_ascii_case("/C")
+        {
+            Some(2)
+        } else if is_cmd
+            && spec.argv.len() == 5
+            && spec.argv[1].to_string_lossy().eq_ignore_ascii_case("/D")
+            && spec.argv[2].to_string_lossy().eq_ignore_ascii_case("/S")
+            && spec.argv[3].to_string_lossy().eq_ignore_ascii_case("/C")
+        {
+            Some(4)
+        } else {
+            None
+        };
+        if let Some(command_index) = command_index {
+            command.args(&spec.argv[1..command_index]);
+            command.raw_arg(&spec.argv[command_index]);
             return;
         }
     }
@@ -394,8 +408,12 @@ pub fn shell_command(command: &str) -> CommandSpec {
         OsString::from(command),
     ];
     #[cfg(windows)]
+    let command = format!("\"{command}\"");
+    #[cfg(windows)]
     let argv = vec![
         OsString::from("cmd.exe"),
+        OsString::from("/D"),
+        OsString::from("/S"),
         OsString::from("/C"),
         OsString::from(command),
     ];

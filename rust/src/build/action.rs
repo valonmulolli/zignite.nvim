@@ -3,7 +3,7 @@ use std::path::Path;
 use crate::config::ConfigState;
 use crate::paths::{dirname, quote_shell_arg};
 use crate::runtime::materialize::{
-    first_external_program, requires_shell, substitute_variables_shell, tokenize_command,
+    can_execute_directly, first_external_program, substitute_variables_shell, tokenize_command,
 };
 
 use super::resolve::resolve_build;
@@ -128,7 +128,7 @@ pub fn resolve_action(
             },
         )?
     } else {
-        system_argv(&exec_command, &exec_argv, config)
+        system_argv(&exec_command, &exec_argv, config, Path::new(&cwd))
     };
     Ok(ActionPlan {
         ok: true,
@@ -236,9 +236,9 @@ fn materialize_arguments(
     Ok(command.replace("$zignite_args", &replacement))
 }
 
-fn system_argv(command: &str, argv: &[String], config: &ConfigState) -> Vec<String> {
-    let has_shell_syntax = requires_shell(command, argv);
-    if cfg!(unix) && !has_shell_syntax && config.execution_timeout().is_none() {
+fn system_argv(command: &str, argv: &[String], config: &ConfigState, cwd: &Path) -> Vec<String> {
+    let can_execute_directly = can_execute_directly(command, argv, Some(cwd));
+    if cfg!(unix) && can_execute_directly && config.execution_timeout().is_none() {
         return argv.to_vec();
     }
     let executable = std::env::current_exe()
@@ -249,11 +249,11 @@ fn system_argv(command: &str, argv: &[String], config: &ConfigState) -> Vec<Stri
     if let Some(timeout) = config.execution_timeout() {
         wrapped.push(format!("--timeout={}", timeout.as_millis()));
     }
-    if cfg!(windows) || has_shell_syntax {
-        wrapped.push(command.to_owned());
-    } else {
+    if can_execute_directly {
         wrapped.push("--argv".to_owned());
         wrapped.extend(argv.iter().cloned());
+    } else {
+        wrapped.push(command.to_owned());
     }
     wrapped
 }

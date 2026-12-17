@@ -152,6 +152,7 @@ pub(crate) fn requires_shell(command: &str, argv: &[String]) -> bool {
             '\'' | '"' => quote = Some(character),
             '&' | '|' | ';' | '<' | '>' | '`' | '$' | '*' | '?' | '[' | ']' | '(' | ')' | '{'
             | '}' => return true,
+            '%' if cfg!(windows) => return true,
             '~' if token_start => return true,
             '#' if token_start => return true,
             value if value.is_whitespace() => token_start = true,
@@ -164,9 +165,28 @@ pub(crate) fn requires_shell(command: &str, argv: &[String]) -> bool {
         .take_while(|token| is_environment_assignment(token))
         .count();
     assignment_count > 0
-        || argv
-            .first()
-            .is_some_and(|token| is_shell_context_builtin(token))
+        || argv.first().is_some_and(|token| {
+            is_shell_context_builtin(token) || (cfg!(windows) && is_shell_builtin(token))
+        })
+}
+
+pub(crate) fn can_execute_directly(
+    command: &str,
+    argv: &[String],
+    cwd: Option<&std::path::Path>,
+) -> bool {
+    if requires_shell(command, argv) {
+        return false;
+    }
+    #[cfg(windows)]
+    if argv
+        .first()
+        .is_some_and(|program| crate::tool::is_batch_program(program, cwd))
+    {
+        return false;
+    }
+    let _ = cwd;
+    true
 }
 
 fn is_environment_assignment(value: &str) -> bool {

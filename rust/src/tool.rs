@@ -9,6 +9,40 @@ pub(crate) fn executable_available(program: &str, cwd: Option<&Path>) -> bool {
     executable_available_in(program, cwd, path.as_deref(), path_ext.as_deref())
 }
 
+#[cfg(windows)]
+pub(crate) fn is_batch_program(program: &str, cwd: Option<&Path>) -> bool {
+    let path_ext = env::var_os("PATHEXT");
+    let program_path = Path::new(program);
+    let candidates = if program_path.is_absolute() || program_path.components().count() > 1 {
+        executable_candidates(program, cwd.unwrap_or(Path::new(".")), path_ext.as_deref())
+    } else {
+        let Some(search_path) = env::var_os("PATH") else {
+            return false;
+        };
+        env::split_paths(&search_path)
+            .flat_map(|directory| {
+                let directory = if directory.as_os_str().is_empty() {
+                    cwd.unwrap_or(Path::new(".")).to_path_buf()
+                } else if directory.is_relative() {
+                    cwd.map_or(directory.clone(), |cwd| cwd.join(&directory))
+                } else {
+                    directory
+                };
+                executable_candidates(program, &directory, path_ext.as_deref())
+            })
+            .collect()
+    };
+
+    candidates
+        .into_iter()
+        .find(|candidate| executable_file(candidate))
+        .and_then(|path| {
+            path.extension()
+                .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
+        })
+        .is_some_and(|extension| matches!(extension.as_str(), "bat" | "cmd"))
+}
+
 fn executable_available_in(
     program: &str,
     cwd: Option<&Path>,
