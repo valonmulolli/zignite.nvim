@@ -292,7 +292,11 @@ local function finalize_request(request, payload, failed)
 	request.failed = failed == true
 	request.lines = type(payload) == "table" and payload or {}
 	stop_request_timer(request.timer)
-	complete_request_callbacks(request, request.failed and nil or request.lines)
+	local callback_payload = request.lines
+	if request.failed then
+		callback_payload = nil
+	end
+	complete_request_callbacks(request, callback_payload)
 end
 
 ---@param queue table[]

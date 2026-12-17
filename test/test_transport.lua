@@ -177,11 +177,19 @@ local function run_tests()
 	local send_failure_transport = require("zignite.rpc.transport")
 	local send_failure = new_client(send_failure_transport)
 	local callback_called = false
+	local callback_lines = "unset"
 	assert(send_failure.async_request({}, function(lines)
 		callback_called = true
-		assert(lines == nil, "failed send should complete with an error")
+		callback_lines = lines
 	end), "request should be accepted before send is attempted")
 	assert(callback_called, "failed send should not wait for the request timeout")
+	assert(callback_lines == nil, "failed send should complete with an error")
+	local ping_result = "unset"
+	local failed_ping = new_client(send_failure_transport)
+	assert(failed_ping.ping_async(function(healthy)
+		ping_result = healthy
+	end), "health ping should be accepted before send failure")
+	assert(ping_result == false, "failed health ping must not be reported as healthy")
 	send_failure_transport.reset_all()
 
 	_G.vim = make_fake_vim({}, nil, "jobstart failed")
