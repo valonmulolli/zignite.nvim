@@ -288,6 +288,7 @@ impl ActionPlan {
 #[cfg(test)]
 mod tests {
     use super::cmake_run_target_argv;
+    use std::path::Path;
     use std::time::Duration;
 
     #[test]
@@ -298,10 +299,14 @@ mod tests {
             Some(Duration::from_secs(3)),
         )
         .expect("CMake run command parses");
+        let expected_build_dir = Path::new("/tmp/project with spaces").join("build");
 
         assert_eq!(argv[1], "--cmake-run-target");
         assert_eq!(argv[2], "--source-dir=/tmp/project with spaces");
-        assert_eq!(argv[3], "--build-dir=/tmp/project with spaces/build");
+        assert_eq!(
+            argv[3],
+            format!("--build-dir={}", expected_build_dir.display())
+        );
         assert_eq!(argv[4], "--target=demo");
         assert_eq!(argv[5], "--timeout-ms=3000");
     }
