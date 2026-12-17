@@ -234,7 +234,7 @@ fn is_shell_context_builtin(command: &str) -> bool {
 fn is_shell_builtin(command: &str) -> bool {
     #[cfg(windows)]
     {
-        return matches!(
+        matches!(
             command,
             "call"
                 | "cd"
@@ -268,7 +268,7 @@ fn is_shell_builtin(command: &str) -> bool {
                 | "type"
                 | "ver"
                 | "vol"
-        );
+        )
     }
     #[cfg(not(windows))]
     {

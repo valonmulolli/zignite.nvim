@@ -130,8 +130,7 @@ fn resume_initial_thread(process_id: u32) -> io::Result<()> {
                 let resume_error = if resume_result == u32::MAX {
                     Some(io::Error::last_os_error())
                 } else if resume_result != 1 {
-                    Some(io::Error::new(
-                        io::ErrorKind::Other,
+                    Some(io::Error::other(
                         "child thread had an unexpected suspend count",
                     ))
                 } else {

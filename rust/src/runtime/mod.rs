@@ -265,11 +265,13 @@ fn backend_command_argv(runner: &ResolvedRunner) -> Vec<String> {
         argv.push(format!("--cleanup={cleanup}"));
     }
     if let Some(command) = &runner.command {
-        if materialize::can_execute_directly(
-            command,
-            &runner.argv,
-            runner.cwd.as_deref().map(Path::new),
-        ) {
+        if cfg!(windows)
+            && materialize::can_execute_directly(
+                command,
+                &runner.argv,
+                runner.cwd.as_deref().map(Path::new),
+            )
+        {
             argv.push("--argv".to_owned());
             argv.extend(runner.argv.iter().cloned());
         } else {

@@ -51,6 +51,7 @@ impl CommandCache {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use super::CommandCache;
 
     #[cfg(unix)]

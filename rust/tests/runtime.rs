@@ -379,12 +379,20 @@ fn run_frame_returns_json_and_legacy_runner_records() {
     let system_argv = json["system_argv"]
         .as_array()
         .expect("system argv is an array");
-    assert_eq!(system_argv.len(), 2);
     let python = if cfg!(windows) { "python" } else { "python3" };
-    assert_eq!(
-        system_argv[1],
-        format!("{python} -u {}", quote_shell_arg("/tmp/main.py"))
-    );
+    if cfg!(windows) {
+        assert_eq!(system_argv.len(), 5);
+        assert_eq!(system_argv[1], "--argv");
+        assert_eq!(system_argv[2], python);
+        assert_eq!(system_argv[3], "-u");
+        assert_eq!(system_argv[4], "/tmp/main.py");
+    } else {
+        assert_eq!(system_argv.len(), 2);
+        assert_eq!(
+            system_argv[1],
+            format!("{python} -u {}", quote_shell_arg("/tmp/main.py"))
+        );
+    }
 }
 
 #[test]

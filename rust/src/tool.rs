@@ -85,20 +85,21 @@ fn executable_candidates(
     #[cfg(windows)]
     {
         if candidate.extension().is_some() {
-            return vec![candidate];
+            vec![candidate]
+        } else {
+            let extensions = path_ext
+                .map(OsStr::to_string_lossy)
+                .unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".into());
+            extensions
+                .split(';')
+                .filter(|extension| !extension.is_empty())
+                .map(|extension| {
+                    let mut path = candidate.as_os_str().to_os_string();
+                    path.push(extension);
+                    PathBuf::from(path)
+                })
+                .collect()
         }
-        let extensions = path_ext
-            .map(OsStr::to_string_lossy)
-            .unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".into());
-        return extensions
-            .split(';')
-            .filter(|extension| !extension.is_empty())
-            .map(|extension| {
-                let mut path = candidate.as_os_str().to_os_string();
-                path.push(extension);
-                PathBuf::from(path)
-            })
-            .collect();
     }
     #[cfg(not(windows))]
     {
