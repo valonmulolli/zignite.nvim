@@ -109,6 +109,17 @@ fn control_characters_in_commands_return_warnings() {
 }
 
 #[test]
+fn delete_control_in_runner_is_warned_and_runner_is_not_used() {
+    let json = r#"{"runners":{"c":"echo \u007f"}}"#;
+    let warnings = validate_config(json).expect("JSON is valid");
+
+    assert!(warnings.iter().any(|warning| warning.contains("runners.c")));
+    let mut state = ConfigState::default();
+    apply_config_sync(&mut state, 1, json).expect("config applies with warnings");
+    assert_eq!(state.runner_config("c"), None);
+}
+
+#[test]
 fn malformed_json_and_non_object_root_are_errors() {
     assert!(matches!(
         validate_config("{"),

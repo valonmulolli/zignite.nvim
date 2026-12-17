@@ -153,11 +153,17 @@ pub fn write_response<W: Write>(
     if response.error.is_some() {
         validate_marker(response.error_marker)?;
     }
+    if let Some(error) = response.error {
+        validate_value(error)?;
+    } else {
+        for value in response.body {
+            validate_value(value)?;
+        }
+    }
 
     writeln!(writer, "{} {}", response.begin_marker, response.id.0)
         .map_err(|error| ProtocolError::Io(error.to_string()))?;
     if let Some(error) = response.error {
-        validate_value(error)?;
         writeln!(
             writer,
             "{} {} {}",
@@ -166,7 +172,6 @@ pub fn write_response<W: Write>(
         .map_err(|io_error| ProtocolError::Io(io_error.to_string()))?;
     } else {
         for value in response.body {
-            validate_value(value)?;
             writeln!(writer, "\t{value}").map_err(|error| ProtocolError::Io(error.to_string()))?;
         }
     }
@@ -201,7 +206,7 @@ fn validate_value(value: &str) -> Result<(), ProtocolError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{read_line_limited, ProtocolError};
+    use super::{read_line_limited, write_response, ProtocolError, RequestId, ResponseFrame};
     use std::io::Cursor;
 
     #[test]
@@ -221,6 +226,26 @@ mod tests {
         assert_eq!(
             read_line_limited(&mut Cursor::new(b"123456789\n"), 8),
             Err(ProtocolError::LineTooLong { limit: 8 })
+        );
+    }
+
+    #[test]
+    fn invalid_response_body_does_not_write_a_partial_frame() {
+        let mut output = Vec::new();
+        let result = write_response(
+            &mut output,
+            ResponseFrame::success(
+                "@@ZTEST_RES_BEGIN",
+                "@@ZTEST_RES_END",
+                RequestId(7),
+                &["valid".to_owned(), "invalid\u{7f}value".to_owned()],
+            ),
+        );
+
+        assert_eq!(result, Err(ProtocolError::ControlCharacter));
+        assert!(
+            output.is_empty(),
+            "validation must happen before any writes"
         );
     }
 }

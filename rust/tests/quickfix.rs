@@ -123,6 +123,20 @@ fn quickfix_preserves_empty_input_and_invalid_utf8_without_panicking() {
 }
 
 #[test]
+fn quickfix_removes_controls_that_cannot_be_serialized_in_daemon_frames() {
+    let result = process_quickfix(
+        b"before\x7fafter\x01\tfield\n",
+        QuickfixOptions {
+            parse_diagnostics: false,
+            ..QuickfixOptions::default()
+        },
+        false,
+    );
+
+    assert_eq!(result.lines, vec!["beforeafter\tfield"]);
+}
+
+#[test]
 fn quickfix_line_limits_larger_than_input_do_not_underflow() {
     let result = process_quickfix(
         b"one\ntwo\n",

@@ -676,7 +676,7 @@ fn validate_projects(projects: &Map<String, Value>, warnings: &mut Vec<String>) 
 }
 
 fn invalid_payload(value: &str) -> bool {
-    value.bytes().any(|byte| byte < 0x20) || value.contains("@@Z")
+    value.bytes().any(|byte| byte < 0x20 || byte == 0x7f) || value.contains("@@Z")
 }
 
 fn value_type(value: &Value) -> &'static str {

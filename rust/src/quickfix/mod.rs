@@ -62,7 +62,21 @@ pub fn process_quickfix(
             stripped = ansi::strip_ansi(original_line);
             stripped.as_slice()
         } else {
-            original_line.as_slice()
+            original_line
+        };
+        let sanitized;
+        let line = if line
+            .iter()
+            .any(|byte| (*byte < 0x20 && *byte != b'\t') || *byte == 0x7f)
+        {
+            sanitized = line
+                .iter()
+                .copied()
+                .filter(|byte| (*byte >= 0x20 || *byte == b'\t') && *byte != 0x7f)
+                .collect::<Vec<_>>();
+            sanitized.as_slice()
+        } else {
+            line
         };
         let text = String::from_utf8_lossy(line);
         if options.parse_diagnostics {
